@@ -18,8 +18,8 @@ import com.oneplus13rgroup.oneplusupdater.flasher.ui.rememberFlasherNav
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -58,6 +58,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
@@ -121,28 +122,31 @@ class MainActivity : ComponentActivity() {
                 c.isAppearanceLightStatusBars = !dark
                 c.isAppearanceLightNavigationBars = !dark
             }
-            val scheme = metroColorScheme(dark = dark, amoled = vm.themeMode == 3)
+            val scheme = metroColorScheme(dark = dark, amoled = vm.themeMode == 3, accent = vm.accent)
             MaterialTheme(
                 colorScheme = scheme,
-                typography = metroTypography(),
-                shapes = metroShapes(),
+                typography = metroTypography(vm.font),
+                shapes = if (vm.uiStyle == UiStyle.Material3) androidx.compose.material3.Shapes() else metroShapes(),
             ) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    Root(vm)
-                }
-                if (showBgPrompt) AlertDialog(
-                    shape = RoundedCornerShape(4.dp),
-                    onDismissRequest = { closeBgPrompt(false) },
-                    title = { Text("Allow background running") },
-                    text = {
-                        Text(
-                            "To keep downloads fast after you leave the app, allow OnePlus Updater to run in the background without battery restrictions. " +
-                                "Otherwise Android can slow down or stop the download once the app is closed.",
+                CompositionLocalProvider(LocalUiStyle provides vm.uiStyle) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        Root(vm)
+
+                        if (showBgPrompt) AlertDialog(
+                            shape = RoundedCornerShape(4.dp),
+                            onDismissRequest = { closeBgPrompt(false) },
+                            title = { Text("Allow background running") },
+                            text = {
+                                Text(
+                                    "To keep downloads fast after you leave the app, allow OnePlus Updater to run in the background without battery restrictions. " +
+                                        "Otherwise Android can slow down or stop the download once the app is closed.",
+                                )
+                            },
+                            confirmButton = { TextButton(onClick = { closeBgPrompt(true) }) { Text("Allow") } },
+                            dismissButton = { TextButton(onClick = { closeBgPrompt(false) }) { Text("Not now") } },
                         )
-                    },
-                    confirmButton = { TextButton(onClick = { closeBgPrompt(true) }) { Text("Allow") } },
-                    dismissButton = { TextButton(onClick = { closeBgPrompt(false) }) { Text("Not now") } },
-                )
+                    }
+                }
             }
         }
     }

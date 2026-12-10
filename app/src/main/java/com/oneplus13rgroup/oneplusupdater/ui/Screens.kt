@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -160,7 +160,7 @@ fun UpdateTab(vm: OtaViewModel) {
         // Progress lives inside the card that shows the file; a separate card only when no visible card does.
         val rowShowsDl = vm.androidFilter != null && vm.oldBuilds.any { it.android == vm.androidFilter && dl.isFor(it.toPackage()) }
         if (!rowShowsDl && (vm.androidFilter != null || vm.check.foundPkg()?.let { dl.isFor(it) } != true)) item { DownloadCard(vm, dl) }
-        vm.message?.let { m -> item { Text(m, color = MaterialTheme.colorScheme.primary) } }
+        vm.message?.let { m -> item { Text(m, color = MaterialTheme.colorScheme.secondary) } }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp)) }
     }
 }
@@ -216,15 +216,15 @@ fun OtherTab(vm: OtaViewModel) {
                 if (others.isNotEmpty()) item { SectionLabel("Other devices") }
             }
             items(others) { (d, v) -> DeviceRow(vm, d, v, false) }
-            if (!vm.catalogLoading && vm.catalogError == null && rows.isEmpty()) item { Text("No devices found") }
+            if (!vm.catalogLoading && vm.catalogError == null && rows.isEmpty()) item { Text("No devices found", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             item { OutlinedButton(onClick = { vm.select(null) }, shape = RoundedCornerShape(4.dp)) { Text("← Back to list") } }
             item {
                 MetroCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         vm.variant?.let { v ->
-                            Text("${sel.name} (${v.code})", style = MaterialTheme.typography.titleMedium)
-                            Text("Model ${v.modelShown} · Region: ${v.label}", style = MaterialTheme.typography.bodySmall)
+                            Text("${sel.name} (${v.code})", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Model ${v.modelShown} · Region: ${v.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -244,7 +244,7 @@ fun OtherTab(vm: OtaViewModel) {
             }
             val otherRowShowsDl = vm.otherAndroid != null && vm.otherOld.any { it.android == vm.otherAndroid && dl.isFor(it.toPackage()) }
             if (!otherRowShowsDl && (vm.otherAndroid != null || vm.otherCheck.foundPkg()?.let { dl.isFor(it) } != true)) item { DownloadCard(vm, dl) }
-            vm.message?.let { m -> item { Text(m, color = MaterialTheme.colorScheme.primary) } }
+            vm.message?.let { m -> item { Text(m, color = MaterialTheme.colorScheme.secondary) } }
         }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp)) }
     }
@@ -258,7 +258,7 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun DeviceRow(vm: OtaViewModel, d: CatalogDevice, v: CatalogVariant, mine: Boolean) {
     val t = metroTokens()
-    val titleColor = if (mine) t.onAccent else Color.Unspecified
+    val titleColor = if (mine) t.onAccent else t.ink
     val subColor = if (mine) t.onAccent.copy(alpha = 0.75f) else t.mute
     val rowShape = RoundedCornerShape(4.dp)
     Row(Modifier.fillMaxWidth().metroTile(rowShape, accent = mine)
@@ -267,7 +267,7 @@ private fun DeviceRow(vm: OtaViewModel, d: CatalogDevice, v: CatalogVariant, min
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(d.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = titleColor)
-                Chip(v.code)
+                Chip(v.code, onAccent = mine)
             }
             Text(v.modelShown, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = subColor)
         }
@@ -290,6 +290,102 @@ fun SettingsTab(vm: OtaViewModel) {
                         ThemeOption("Dark", vm.themeMode == 2) { vm.setTheme(2) }
                         ThemeOption("Auto", vm.themeMode == 0) { vm.setTheme(0) }
                         ThemeOption("Light", vm.themeMode == 1) { vm.setTheme(1) }
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsHeader("Appearance")
+                SettingsCard {
+                    val cs = MaterialTheme.colorScheme
+                    // UI style dropdown
+                    var styleOpen by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth().clickable { styleOpen = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("UI style", fontSize = 16.sp, maxLines = 1)
+                            Text(vm.uiStyle.label, fontSize = 13.sp, color = cs.onSurfaceVariant, maxLines = 1)
+                        }
+                        Box {
+                            Icon(if (styleOpen) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(22.dp), tint = cs.onSurfaceVariant)
+                            DropdownMenu(expanded = styleOpen, onDismissRequest = { styleOpen = false },
+                                modifier = Modifier.width(180.dp), offset = DpOffset(0.dp, 8.dp),
+                                shape = RoundedCornerShape(4.dp), containerColor = cs.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, cs.outlineVariant), shadowElevation = 0.dp) {
+                                UiStyle.entries.forEach { opt ->
+                                    val on = opt == vm.uiStyle
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 1.dp).clip(RoundedCornerShape(4.dp))
+                                        .background(if (on) cs.primary else Color.Transparent)
+                                        .selectable(selected = on, role = Role.RadioButton) { styleOpen = false; vm.setUiStyle(opt.name) }
+                                        .heightIn(min = 38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(opt.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (on) cs.onPrimary else cs.onSurface, modifier = Modifier.weight(1f))
+                                        if (on) Icon(AppIcons.CheckCircle, null, Modifier.size(18.dp), tint = cs.onPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    SettingsDivider()
+                    // Font dropdown
+                    var fontOpen by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth().clickable { fontOpen = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Font style", fontSize = 16.sp, maxLines = 1)
+                            Text(vm.font.label, fontSize = 13.sp, color = cs.onSurfaceVariant, maxLines = 1)
+                        }
+                        Box {
+                            Icon(if (fontOpen) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(22.dp), tint = cs.onSurfaceVariant)
+                            DropdownMenu(expanded = fontOpen, onDismissRequest = { fontOpen = false },
+                                modifier = Modifier.width(180.dp), offset = DpOffset(0.dp, 8.dp),
+                                shape = RoundedCornerShape(4.dp), containerColor = cs.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, cs.outlineVariant), shadowElevation = 0.dp) {
+                                AppFont.entries.forEach { opt ->
+                                    val on = opt == vm.font
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 1.dp).clip(RoundedCornerShape(4.dp))
+                                        .background(if (on) cs.primary else Color.Transparent)
+                                        .selectable(selected = on, role = Role.RadioButton) { fontOpen = false; vm.setFont(opt.name) }
+                                        .heightIn(min = 38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(opt.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (on) cs.onPrimary else cs.onSurface, modifier = Modifier.weight(1f))
+                                        if (on) Icon(AppIcons.CheckCircle, null, Modifier.size(18.dp), tint = cs.onPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsHeader("Accent color")
+                MetroSurface(shape = RoundedCornerShape(4.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Choose your accent color", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MetroAccent.entries.forEach { a ->
+                                val on = vm.accentName == a.name
+                                val border = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant
+                                Box(
+                                    Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(a.color)
+                                        .border(if (on) 2.dp else 1.dp, border, RoundedCornerShape(2.dp))
+                                        .clickable { vm.setAccent(a.name) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (on) Icon(AppIcons.Check, contentDescription = a.label, tint = a.color.contrastOn(), modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        Text(vm.accent.label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -387,7 +483,7 @@ private fun SettingsSwitchRow(icon: ImageVector, title: String, sub: String, che
             Text(title, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        MetroSwitch(checked = checked, enabled = enabled)
     }
 }
 
@@ -551,8 +647,10 @@ private fun LinkSection(vm: OtaViewModel, pkg: OtaPackage, other: Boolean, ctx: 
 }
 
 @Composable
-internal fun Chip(text: String) {
-    Surface(shape = RoundedCornerShape(3.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+internal fun Chip(text: String, onAccent: Boolean = false) {
+    val bg = if (onAccent) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainerHighest
+    val fg = if (onAccent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Surface(shape = RoundedCornerShape(3.dp), color = bg, contentColor = fg) {
         Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
@@ -578,6 +676,7 @@ internal fun ChangelogBody(text: String) {
             val isTitle = raw.startsWith("#") || (line.length <= 40 && line.last() !in ".:;,!" &&
                 !line.startsWith("•") && !line.startsWith("-") && next != null)
             if (isTitle) Text(line, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = if (i > 0) 10.dp else 0.dp))
             else Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -591,8 +690,10 @@ private fun FoldCard(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().metroTile(RoundedCornerShape(4.dp))) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Icon(if (open) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(24.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Icon(if (open) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp)) { content() }
     }
@@ -643,7 +744,7 @@ internal fun CheckCard(vm: OtaViewModel, state: CheckUi, other: Boolean, checked
                 var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
                 LaunchedEffect(checkedAt) { now = System.currentTimeMillis(); while (true) { delay(20_000); now = System.currentTimeMillis() } }
                 val us = if (other || current == null) UpdateState.Unknown else updateState(current, r.pkg)
-                val green = if (isSystemInDarkTheme()) Color(0xFF81C995) else Color(0xFF1E8E3E)
+                val green = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF4CDE8A) else Color(0xFF00A35C)
                 val headColor = if (us == UpdateState.UpToDate) green else MaterialTheme.colorScheme.primary
                 val headText = when (us) {
                     UpdateState.UpToDate -> "Your system is up to date"
@@ -705,8 +806,8 @@ internal fun CheckCard(vm: OtaViewModel, state: CheckUi, other: Boolean, checked
                 MetroCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(if (r is CheckResult.NoPackage) "No full package found" else "All sources failed",
-                            style = MaterialTheme.typography.titleMedium)
-                        notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         OutlinedButton(onClick = vm::copyRawResponse, shape = RoundedCornerShape(4.dp)) { Text("Copy raw server response") }
                     }
                 }
@@ -725,7 +826,7 @@ internal fun AndroidChips(builds: List<DanielRelease>, selected: Int?, onPick: (
     Surface(onClick = { open = true }, modifier = Modifier.fillMaxWidth().metroTile(RoundedCornerShape(4.dp)), shape = RoundedCornerShape(4.dp),
         color = Color.Transparent) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Update version", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text("Update version", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             // The menu is anchored here so it opens under the value on the right.
             Box {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -886,7 +987,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.DownloadBody(vm: OtaV
                 }
                 is DlState.Done -> {
                     val ctx = LocalContext.current
-                    val green = if (isSystemInDarkTheme()) Color(0xFF81C995) else Color(0xFF1E8E3E)
+                    val green = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF4CDE8A) else Color(0xFF00A35C)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.CheckCircle, null, Modifier.size(22.dp), tint = green)
                         Spacer(Modifier.width(8.dp))

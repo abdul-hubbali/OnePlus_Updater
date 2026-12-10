@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneplus13rgroup.oneplusupdater.R
 import com.oneplus13rgroup.oneplusupdater.ui.MetroSurface
+import com.oneplus13rgroup.oneplusupdater.ui.MetroSwitch
 import com.oneplus13rgroup.oneplusupdater.flasher.Str
 import com.oneplus13rgroup.oneplusupdater.flasher.data.LocalEngine
 import com.oneplus13rgroup.oneplusupdater.flasher.data.LocalExport
@@ -248,7 +249,7 @@ private fun <T> FlatRows(items: List<T>, row: @Composable (T) -> Unit) {
 private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = LocalMetroPalette.current.ink, fontSize = 17.sp)
-        Switch(checked = checked, onCheckedChange = onChange)
+        MetroSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -478,7 +479,7 @@ private fun BuildTabContent(vm: MainViewModel, nav: FlasherNav, onOpenKind: () -
     M3Header(stringResource(R.string.advanced_header))
     M3Card {
         M3Row(stringResource(R.string.img_toggle), icon = FlasherIcons.ImageEdit, onClick = { vm.updateChangeImage(!vm.changeImage) },
-            trailing = { Switch(checked = vm.changeImage, onCheckedChange = vm::updateChangeImage) })
+            trailing = { MetroSwitch(checked = vm.changeImage, onCheckedChange = vm::updateChangeImage) })
     }
 
     if (vm.changeImage) {
@@ -581,9 +582,12 @@ private fun BuildTabContent(vm: MainViewModel, nav: FlasherNav, onOpenKind: () -
                 scope.launch {
                     // Delete on IO (can be many GB), then refresh the Compose state on the main thread.
                     withContext(Dispatchers.IO) { LocalEngine.clearWorkspace(ctx) }
+                    vm.clearStaged("OTA")
+                    vm.clearStaged("BASE")
                     vm.refreshStaged()
                     wsBytes = withContext(Dispatchers.IO) { LocalEngine.workspaceBytes(ctx) }
                     freeGb = withContext(Dispatchers.IO) { LocalEngine.freeBytes(ctx) / 1e9 }
+                    totalGb = withContext(Dispatchers.IO) { android.os.StatFs(LocalEngine.workspace(ctx).path).totalBytes / 1e9 }
                 }
             }) { Text(stringResource(R.string.clear_workspace_action), color = cs.error) }
         },
